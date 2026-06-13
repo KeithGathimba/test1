@@ -1,16 +1,25 @@
 package de.berlin.htw.boundary.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 /**
  * @author Alexander Stanik [alexander.stanik@htw-berlin.de]
  */
 public class Item {
 
-    private String productName;
-    
+    @Size(max = 255)
+	private String productName;
+
+	@Pattern(regexp = "^([0-9]{1}-){5}[0-9]{1}$", message = "Das Format muss '1-2-3-4-5-6' entsprechen.")
     private String productId;
     
     private Integer count;
-    
+
+	@Min(10)
+	@Max(100)
     private Float price;
 
     public String getProductName() {
