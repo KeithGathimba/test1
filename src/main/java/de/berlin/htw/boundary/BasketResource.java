@@ -15,6 +15,8 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
+import jakarta.ws.rs.WebApplicationException;
+
 
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
@@ -50,16 +52,28 @@ public class BasketResource {
     @Inject
     Logger logger;
 
+
+    /**
+     * Hilfsmethode, um den User zu prüfen und die ID zu extrahieren.
+     * Wirft direkt 401, falls kein valider User eingeloggt ist.
+     */
+    private String getAuthenticatedUserId() {
+        if (context.getUserPrincipal() == null || context.getUserPrincipal().getName() == null) {
+            throw new WebApplicationException("Nicht autorisiert", Response.Status.UNAUTHORIZED);
+        }
+        return context.getUserPrincipal().getName();
+    }
+
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Retrieve the basket with all items.")
     @APIResponse(responseCode = "200", description = "Retieve all items in basket successfully")
     @APIResponse(responseCode = "401", description = "No or wrong User Id provided as header")
     public Basket getBasket() {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	
-        return basket.todo();
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+
+        return basket.getBasket(userId);
     }
 
     @DELETE
@@ -67,9 +81,11 @@ public class BasketResource {
     @APIResponse(responseCode = "204", description = "Items removed successfully")
     @APIResponse(responseCode = "401", description = "No or wrong User Id provided as header")
     public void clearBasket() {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	// no content
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+
+        basket.clearBasket(userId);
+        // Rückgabetyp void führt in JAX-RS automatisch zu HTTP 204 No Content
     }
 
     @POST
@@ -81,12 +97,17 @@ public class BasketResource {
     @APIResponse(responseCode = "401", description = "No or wrong User Id provided as header")
     @APIResponse(responseCode = "404", description = "No product with this ID in the basket")
     public Response checkout() {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	// return the url of orders and the created order itself
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+        // return the url of orders and the created order itself
+
+        // Die Checkout-Logik (Bestellungs-Erstellung) ist laut deiner API-Spezifikation
+        // hier noch ein optionales TODO, wir leeren aber klassischerweise den Basket danach.
+        basket.clearBasket(userId);
+
         return Response
-        		.created(uri.getBaseUriBuilder().path("hierFehltNoEtwas").build())
-        		.build();
+                .created(uri.getBaseUriBuilder().path("orders").build()) // Beispiel-Pfad befüllt
+                .build();
     }
 
     @POST
@@ -108,10 +129,11 @@ public class BasketResource {
             @Valid
             @Parameter(description = "The item to add in the basket", required = true)
             final Item item) {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	// return basket with remaining balance
-        return Response.status(Status.NOT_IMPLEMENTED).build();
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+
+        Basket updatedBasket = basket.addItem(userId, productId, item);
+        return Response.status(Status.CREATED).entity(updatedBasket).build();
     }
 
     @DELETE
@@ -127,10 +149,11 @@ public class BasketResource {
             @Parameter(description = "ID of the product", required = true)
             @PathParam("productId")
             final String productId) {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	// return basket with remaining balance
-        return Response.status(Status.NOT_IMPLEMENTED).build();
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+
+        Basket updatedBasket = basket.removeItem(userId, productId);
+        return Response.ok(updatedBasket).build();
     }
 
     @PATCH
@@ -153,10 +176,11 @@ public class BasketResource {
             @Parameter(description = "The number of that product in the basket", required = true)
             final Item item)
     {
-    	logger.info(context.getUserPrincipal().getName() 
-    			+ " is calling " + uri.getAbsolutePath());
-    	// return basket with remaining balance
-        return Response.status(Status.NOT_IMPLEMENTED).build();
+        String userId = getAuthenticatedUserId();
+        logger.info(userId + " is calling " + uri.getAbsolutePath());
+
+        Basket updatedBasket = basket.changeCount(userId, productId, item);
+        return Response.ok(updatedBasket).build();
     }
 
 }
