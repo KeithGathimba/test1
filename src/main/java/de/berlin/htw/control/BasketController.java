@@ -3,14 +3,12 @@ package de.berlin.htw.control;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.NotSupportedException;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
 import de.berlin.htw.boundary.dto.Basket;
 import io.quarkus.redis.datasource.RedisDataSource;
-import io.quarkus.redis.datasource.value.ValueCommands;
-import io.quarkus.redis.datasource.list.ListCommands;
 import io.quarkus.redis.datasource.hash.HashCommands;
 import io.quarkus.redis.datasource.keys.KeyCommands;
 
@@ -22,6 +20,10 @@ import java.util.List;
 import java.util.Map;
 
 import de.berlin.htw.boundary.dto.Item;
+import de.berlin.htw.boundary.dto.Order;
+import de.berlin.htw.entity.dao.OrderRepository;
+import de.berlin.htw.entity.dto.OrderEntity;
+import de.berlin.htw.entity.dto.OrderItemEntity;
 import de.berlin.htw.entity.dto.UserEntity;
 import de.berlin.htw.entity.dao.UserRepository;
 
@@ -35,7 +37,10 @@ public class BasketController {
     protected RedisDataSource redisDS;
 
     @Inject
-    protected UserRepository userRepository; // Für den Zugriff auf User-Daten (Balance)
+    protected UserRepository userRepository;
+
+    @Inject
+    protected OrderRepository orderRepository;
 
     @Inject
     protected ObjectMapper objectMapper; // Für die JSON-Konvertierung
@@ -112,6 +117,61 @@ public class BasketController {
 
     public Basket getBasket(String userId) {
         return buildBasketResponse(userId);
+    }
+
+    @Transactional
+    public Order checkout(String userId) {
+        String redisKey = buildRedisKey(userId);
+        Map<String, String> rawItems = hashCommands.hgetall(redisKey);
+
+        if (rawItems.isEmpty()) {
+            throw new WebApplicationException("Warenkorb ist leer", Response.Status.BAD_REQUEST);
+        }
+
+        UserEntity user = userRepository.findByName(userId);
+        if (user == null) {
+            throw new WebApplicationException("Benutzer nicht gefunden", Response.Status.NOT_FOUND);
+        }
+
+        float total = calculateCurrentTotal(rawItems);
+
+        // Bestellung anlegen
+        OrderEntity orderEntity = new OrderEntity();
+        orderEntity.setUser(user);
+        orderEntity.setTotal(total);
+
+        List<OrderItemEntity> itemEntities = new ArrayList<>();
+        List<Item> itemList = new ArrayList<>();
+
+        for (String jsonValue : rawItems.values()) {
+            try {
+                Item item = objectMapper.readValue(jsonValue, Item.class);
+
+                OrderItemEntity itemEntity = new OrderItemEntity();
+                itemEntity.setOrder(orderEntity);
+                itemEntity.setProductId(item.getProductId());
+                itemEntity.setProductName(item.getProductName());
+                itemEntity.setPrice(item.getPrice());
+                itemEntity.setCount(item.getCount());
+                itemEntities.add(itemEntity);
+                itemList.add(item);
+            } catch (JsonProcessingException ignored) {
+            }
+        }
+
+        orderEntity.setItems(itemEntities);
+        orderRepository.persistOrder(orderEntity);
+
+        // Guthaben abziehen
+        user.setBalance(user.getBalance() - total);
+
+        // Warenkorb leeren
+        keyCommands.del(redisKey);
+
+        Order order = new Order();
+        order.setItems(itemList);
+        order.setTotal(total);
+        return order;
     }
 
     public void clearBasket(String userId) {
