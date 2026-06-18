@@ -56,4 +56,54 @@
         </insert>
     </changeSet>
 
+
+    <changeSet id="verteilte-anwendungen-0.0.3" author="keith.gathimba@gmail.com">
+        <createTable tableName="ORDERS">
+            <column name="ID" type="INT" autoIncrement="true">
+                <constraints nullable="false" primaryKey="true" />
+            </column>
+            <column name="USER_ID" type="INT">
+                <constraints nullable="false" foreignKeyName="fk_orders_user" references="USER(ID)" />
+            </column>
+            <column name="TOTAL" type="DECIMAL(10, 2)">
+                <constraints nullable="false" />
+            </column>
+            <column name="CREATED_AT" type="timestamp" defaultValueComputed="current_timestamp">
+                <constraints nullable="false" />
+            </column>
+            <column name="MODIFIED_AT" type="timestamp" defaultValueComputed="current_timestamp">
+                <constraints nullable="false" />
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="verteilte-anwendungen-0.0.4" author="keith.gathimba@gmail.com">
+        <createTable tableName="ORDER_ITEM">
+            <column name="ID" type="INT" autoIncrement="true">
+                <constraints nullable="false" primaryKey="true" />
+            </column>
+            <column name="ORDER_ID" type="INT">
+                <constraints nullable="false" foreignKeyName="fk_order_item_order" references="ORDERS(ID)" />
+            </column>
+            <column name="PRODUCT_ID" type="varchar(20)">
+                <constraints nullable="false" />
+            </column>
+            <column name="PRODUCT_NAME" type="varchar(255)">
+                <constraints nullable="true" />
+            </column>
+            <column name="PRICE" type="DECIMAL(10, 2)">
+                <constraints nullable="false" />
+            </column>
+            <column name="COUNT" type="INT">
+                <constraints nullable="false" />
+            </column>
+            <column name="CREATED_AT" type="timestamp" defaultValueComputed="current_timestamp">
+                <constraints nullable="false" />
+            </column>
+            <column name="MODIFIED_AT" type="timestamp" defaultValueComputed="current_timestamp">
+                <constraints nullable="false" />
+            </column>
+        </createTable>
+    </changeSet>
+
 </databaseChangeLog>

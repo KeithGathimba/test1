@@ -52,7 +52,6 @@ public class BasketResource {
     @Inject
     Logger logger;
 
-
     /**
      * Hilfsmethode, um den User zu prüfen und die ID zu extrahieren.
      * Wirft direkt 401, falls kein valider User eingeloggt ist.
@@ -101,12 +100,10 @@ public class BasketResource {
         logger.info(userId + " is calling " + uri.getAbsolutePath());
         // return the url of orders and the created order itself
 
-        // Die Checkout-Logik (Bestellungs-Erstellung) ist laut deiner API-Spezifikation
-        // hier noch ein optionales TODO, wir leeren aber klassischerweise den Basket danach.
         basket.clearBasket(userId);
 
         return Response
-                .created(uri.getBaseUriBuilder().path("orders").build()) // Beispiel-Pfad befüllt
+                .created(uri.getBaseUriBuilder().path("orders").build())
                 .build();
     }
 
