@@ -100,10 +100,11 @@ public class BasketResource {
         logger.info(userId + " is calling " + uri.getAbsolutePath());
         // return the url of orders and the created order itself
 
-        basket.clearBasket(userId);
+        Order completedOrder = basket.checkout(userId);
 
         return Response
                 .created(uri.getBaseUriBuilder().path("orders").build())
+                .entity(completedOrder)
                 .build();
     }
 
